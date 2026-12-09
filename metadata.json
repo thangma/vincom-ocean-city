@@ -1,0 +1,6 @@
+{
+  "name": "Vincom Mega Mall Ocean City 3D",
+  "description": "Interactive 3D architectural reconstruction of Vincom Mega Mall Ocean City, VinPalace, Red Wave Bridge, and surrounding Ocean City district.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
