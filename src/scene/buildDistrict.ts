@@ -76,14 +76,28 @@ export function buildOceanCityDistrict(
     }
   };
 
-  // Front-Right grand divided boulevard (Images 1, 2, 3, 4, 10)
-  addRoadSegment(35, 36, 15.5, 190, 1.12, true);
-  // Front-Left grand avenue passing underneath the Red Wave Bridge (Images 1, 3, 6, 7)
-  addRoadSegment(-45, 29, 14.5, 210, -0.66, true);
-  // Rear-East perimeter street (Images 6, 10)
-  addRoadSegment(66, -34, 10.5, 190, -0.52, false);
-  // Rear-West street (Images 6, 7)
-  addRoadSegment(-64, -36, 10.5, 180, 0.56, false);
+  // Keep only rear background avenues and connect both flanks seamlessly into VinPalace drop-off (z = -23.5)
+  // Rear-East background street behind the East Anchor & French villas (ends cleanly at +60, -23.5)
+  addRoadSegment(79.9, -58.2, 11.2, 80, -0.52, false);
+  // Rear-West background street behind the West Anchor & Venice blocks (ends cleanly at -59, -23.5)
+  addRoadSegment(-80.2, -57.4, 11.2, 80, 0.56, false);
+  // East & West horizontal connectors linking into VinPalace drop-off (x = +-29, z = -23.5)
+  addRoadSegment(44.5, -23.5, 12.0, 32.0, Math.PI / 2, false);
+  addRoadSegment(-44.0, -23.5, 12.0, 31.0, Math.PI / 2, false);
+
+  // Smooth asphalt corner junction pads so the angled streets blend cleanly into the connectors
+  const plainAsphaltMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: '#3f4650', roughness: 0.88, metalness: 0.04 })
+  );
+  const cornerPadGeo = trackGeo(new THREE.CircleGeometry(6.0, 24));
+  cornerPadGeo.rotateX(-Math.PI / 2);
+  for (const cx of [-59, 60]) {
+    const pad = new THREE.Mesh(cornerPadGeo, plainAsphaltMat);
+    pad.position.set(cx, 0.036, -23.5);
+    pad.receiveShadow = true;
+    group.add(pad);
+  }
+
   // Far rear avenue behind European Garden
   addRoadSegment(0, -68, 12.0, 240, Math.PI / 2, false);
 
@@ -413,21 +427,20 @@ export function buildOceanCityDistrict(
     return vg;
   };
 
-  // Spawn 20 vehicles along the Front-Right boulevard and Front-Left avenue
-  for (let i = 0; i < 20; i++) {
-    const isBus = i % 6 === 0;
+  // Spawn vehicles strictly along the remaining far-rear avenue (z = -68)
+  for (let i = 0; i < 12; i++) {
+    const isBus = i % 5 === 0;
     const color = isBus
-      ? busColors[(i / 6) | 0 % busColors.length]
+      ? busColors[(i / 5) | 0 % busColors.length]
       : carColors[i % carColors.length];
     const vMesh = createVehicleMesh(isBus, color);
-    const axis: MovingVehicle['axis'] = i % 2 === 0 ? 'front' : 'leftDiag';
-    const dir: 1 | -1 = i % 4 < 2 ? 1 : -1;
-    const laneOffset = dir === 1 ? 3.2 + (i % 2) * 1.6 : -3.2 - (i % 2) * 1.6;
+    const dir: 1 | -1 = i % 2 === 0 ? 1 : -1;
+    const laneOffset = dir === 1 ? 2.6 + (i % 2) * 1.4 : -2.6 - (i % 2) * 1.4;
     vehicles.push({
       mesh: vMesh,
-      axis,
-      progress: (i * 0.13) % 1,
-      speed: isBus ? 0.045 : 0.065 + (i % 3) * 0.012,
+      axis: 'front',
+      progress: (i * 0.17) % 1,
+      speed: isBus ? 0.04 : 0.06 + (i % 3) * 0.01,
       laneOffset,
       dir,
     });
@@ -439,24 +452,10 @@ export function buildOceanCityDistrict(
     for (const v of vehicles) {
       v.progress = (v.progress + v.dir * v.speed * delta + 1) % 1;
       const t = v.progress - 0.5; // -0.5 .. 0.5
-
-      if (v.axis === 'front') {
-        // Road center (35, 36), rotation 1.12
-        const ang = 1.12;
-        const along = t * 150;
-        const cx = 35 + Math.sin(ang) * along + Math.cos(ang) * v.laneOffset;
-        const cz = 36 + Math.cos(ang) * along - Math.sin(ang) * v.laneOffset;
-        v.mesh.position.set(cx, 0.05, cz);
-        v.mesh.rotation.y = ang + (v.dir === 1 ? 0 : Math.PI);
-      } else {
-        // Road center (-45, 29), rotation -0.66
-        const ang = -0.66;
-        const along = t * 165;
-        const cx = -45 + Math.sin(ang) * along + Math.cos(ang) * v.laneOffset;
-        const cz = 29 + Math.cos(ang) * along - Math.sin(ang) * v.laneOffset;
-        v.mesh.position.set(cx, 0.05, cz);
-        v.mesh.rotation.y = ang + (v.dir === 1 ? 0 : Math.PI);
-      }
+      const cx = t * 210;
+      const cz = -68 + v.laneOffset;
+      v.mesh.position.set(cx, 0.05, cz);
+      v.mesh.rotation.y = v.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
     }
   };
   updateTraffic(0.016);

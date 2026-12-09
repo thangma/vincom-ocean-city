@@ -4,6 +4,7 @@ import {
   Car,
   ChevronDown,
   ChevronUp,
+  Images,
   Moon,
   RotateCw,
   Sparkles,
@@ -11,6 +12,7 @@ import {
   Sunset,
   X,
 } from 'lucide-react';
+import { REFERENCE_VIEWS, ReferenceViewItem } from './data/referenceViews';
 import { CAMERA_PRESETS, CameraPresetId, LightingMode } from './scene/presets';
 import { FacadeTheme } from './scene/textures';
 import { SelectedLandmark, VincomScene } from './scene/VincomScene';
@@ -22,6 +24,7 @@ export default function App() {
   const [trafficEnabled, setTrafficEnabled] = useState<boolean>(true);
   const [autoRotate, setAutoRotate] = useState<boolean>(false);
   const [hudCollapsed, setHudCollapsed] = useState<boolean>(false);
+  const [showGallery, setShowGallery] = useState<boolean>(false);
   const [selectedLandmark, setSelectedLandmark] = useState<SelectedLandmark | null>(null);
 
   // Keyboard shortcut 'H' to toggle HUD Zen Mode
@@ -43,6 +46,13 @@ export default function App() {
     if (presetId) {
       setActivePreset(presetId);
     }
+  };
+
+  const handlePickReferenceView = (item: ReferenceViewItem) => {
+    setActivePreset(item.presetId);
+    if (item.lightingMode) setLightingMode(item.lightingMode);
+    if (item.facadeTheme) setFacadeTheme(item.facadeTheme);
+    setShowGallery(false);
   };
 
   return (
@@ -240,10 +250,82 @@ export default function App() {
                 <RotateCw className="w-3.5 h-3.5" />
                 <span>Tự xoay</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => setShowGallery((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors ${
+                  showGallery
+                    ? 'bg-sky-500 border-sky-400 text-slate-950'
+                    : 'bg-slate-800/90 border-white/10 text-slate-200 hover:bg-slate-700'
+                }`}
+              >
+                <Images className="w-3.5 h-3.5" />
+                <span>Ảnh gốc (11)</span>
+              </button>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Dismissible Reference Gallery Overlay */}
+      {showGallery && (
+        <div
+          role="dialog"
+          aria-label="Thư viện 11 ảnh góc nhìn thực tế Vincom Ocean City"
+          className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/80 p-6"
+          onClick={() => setShowGallery(false)}
+        >
+          <div
+            className="w-full max-w-5xl max-h-[84vh] rounded-2xl bg-slate-900 border border-white/15 p-5 shadow-2xl flex flex-col gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-base font-semibold text-slate-100">
+                  11 Ảnh Góc Nhìn Đầu Vào
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Chọn một ảnh để đưa góc máy 3D đến vị trí đối chiếu tương ứng
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowGallery(false)}
+                aria-label="Đóng thư viện ảnh"
+                className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 overflow-y-auto pr-1">
+              {REFERENCE_VIEWS.map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handlePickReferenceView(item)}
+                  className="group text-left rounded-xl overflow-hidden bg-slate-950 border border-white/10 hover:border-amber-400/60 transition-colors flex flex-col"
+                >
+                  <div className="aspect-video w-full bg-slate-800 overflow-hidden">
+                    <img
+                      src={item.src}
+                      alt={item.title}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                    />
+                  </div>
+                  <div className="p-2.5">
+                    <p className="text-xs font-medium text-slate-200 line-clamp-2 leading-snug">
+                      {idx + 1}. {item.title}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

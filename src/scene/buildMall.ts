@@ -31,8 +31,8 @@ function createCurvedTiltedRibbonGeometry(
     const p = pts[i];
     const tangent = curve.getTangent(t).normalize();
     // Outward normal in XZ plane (pointing toward +Z when curve goes from -X to +X)
-    const nx = tangent.y;
-    const nz = -tangent.x;
+    const nx = -tangent.y;
+    const nz = tangent.x;
 
     // Bottom vertex
     positions.push(p.x, yBottom, p.y);
@@ -44,8 +44,8 @@ function createCurvedTiltedRibbonGeometry(
 
     if (i < segments) {
       const base = i * 2;
-      indices.push(base, base + 1, base + 2);
-      indices.push(base + 1, base + 3, base + 2);
+      indices.push(base, base + 2, base + 1);
+      indices.push(base + 1, base + 2, base + 3);
     }
   }
 
@@ -141,14 +141,14 @@ export function buildVincomMall(
   const podiumShape = new THREE.Shape();
   // Define in XZ plane mapped to Shape (x, y -> x, -z when rotated)
   // Using Shape (x, z) then rotating X by +PI/2 puts +Y_shape to +Z_world!
-  podiumShape.moveTo(-43, -10);
-  podiumShape.lineTo(-34, -17.5);
-  podiumShape.lineTo(34, -17.5);
-  podiumShape.lineTo(44, -9);
-  podiumShape.lineTo(42, 13);
-  podiumShape.quadraticCurveTo(28, 21.5, 22, 22.8);
-  podiumShape.quadraticCurveTo(0, 26.8, -22, 22.8);
-  podiumShape.quadraticCurveTo(-29, 21.2, -41, 12.5);
+  podiumShape.moveTo(-40, -9);
+  podiumShape.lineTo(-33, -16.8);
+  podiumShape.lineTo(33, -16.8);
+  podiumShape.lineTo(41, -8);
+  podiumShape.lineTo(39, 10.5);
+  podiumShape.quadraticCurveTo(27, 19.0, 21.5, 20.2);
+  podiumShape.quadraticCurveTo(0, 24.4, -21.5, 20.2);
+  podiumShape.quadraticCurveTo(-28, 18.8, -39, 10.5);
   podiumShape.closePath();
 
   const podiumGeo = trackGeo(
@@ -614,7 +614,7 @@ export function buildVincomMall(
     emissiveIntensity: 0.35,
     transparent: true,
     alphaTest: 0.15,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
   });
   extraMaterialsToDispose.push(vpSignMat);
   const vpSignGeo = trackGeo(new THREE.PlaneGeometry(14.5, 2.2));

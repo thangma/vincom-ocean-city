@@ -350,10 +350,11 @@ export function buildBridgeAndPlaza(
   gardenGroup.name = 'EuropeanGardenCourtyard';
 
   // Courtyard dark asphalt drop-off plaza immediately behind VinPalace
-  const dropOffGeo = trackGeo(new THREE.PlaneGeometry(58, 12));
+  const dropOffGeo = trackGeo(new THREE.PlaneGeometry(12, 58));
   dropOffGeo.rotateX(-Math.PI / 2);
   const dropOff = new THREE.Mesh(dropOffGeo, mats.roadAsphalt);
   dropOff.position.set(0, 0.05, -23.5);
+  dropOff.rotation.y = Math.PI / 2;
   dropOff.receiveShadow = true;
   gardenGroup.add(dropOff);
 
