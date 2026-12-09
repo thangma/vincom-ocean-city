@@ -105,10 +105,10 @@ export function buildOceanCityDistrict(
   addRoadSegment(4, -50.2, 13.5, 280, toQuyenRotY, 0.035, true, 1.6);
 
   // 2) Đ. Kinh Đô (Left vertical avenue)
-  addRoadSegment(-56, 12, 10.5, 190, 0, 0.032, false);
+  addRoadSegment(-57.5, 12, 10.5, 190, 0, 0.032, false);
 
   // 3) Kinh Đô 1 (Bottom horizontal avenue)
-  addRoadSegment(12, 62, 11.0, 265, Math.PI / 2, 0.034, false);
+  addRoadSegment(12, 57.5, 11.0, 265, Math.PI / 2, 0.034, false);
 
   // 4) ĐL San Hô (Right dual vertical boulevard + Central Green Park Island)
   // Left carriageway passes directly underneath the Red Wave Bridge (at mapX = +53)
@@ -119,11 +119,11 @@ export function buildOceanCityDistrict(
   // Central Green Park Island between ĐL San Hô left & right carriageways
   // Features the exact V-pointed southern tip marked in red on the plan
   const parkIslandShape = new THREE.Shape();
-  parkIslandShape.moveTo(58.8, -38.5);
-  parkIslandShape.lineTo(76.2, -36.0);
-  parkIslandShape.lineTo(76.2, 48.0);
-  parkIslandShape.lineTo(67.5, 55.2);
-  parkIslandShape.lineTo(58.8, 48.0);
+  parkIslandShape.moveTo(58.8, -32.2);
+  parkIslandShape.lineTo(76.2, -29.7);
+  parkIslandShape.lineTo(76.2, 43.5);
+  parkIslandShape.lineTo(67.5, 50.2);
+  parkIslandShape.lineTo(58.8, 43.5);
   parkIslandShape.closePath();
 
   const parkIslandGeo = trackGeo(
@@ -139,10 +139,10 @@ export function buildOceanCityDistrict(
   mapGroup.add(parkIsland);
 
   // Internal VinPalace / Vinpearl Theatre service driveway connectors:
-  // Top-left horizontal link from Đ. Kinh Đô (mapX = -56) into dropOff (-37.1, -3.9)
-  addRoadSegment(-46.8, -3.9, 9.5, 21.0, Math.PI / 2, 0.042, false);
-  // Bottom vertical link from dropOff (+3.9, +37.1) straight down into Kinh Đô 1 (mapZ = +62)
-  addRoadSegment(4.2, 49.5, 9.5, 26.5, 0, 0.042, false);
+  // Top-left horizontal link from Đ. Kinh Đô (mapX = -57.5) into dropOff (-37.1, -3.9)
+  addRoadSegment(-47.5, -3.9, 9.5, 22.0, Math.PI / 2, 0.042, false);
+  // Bottom vertical link from dropOff (+4.0, +37.1) straight down into Kinh Đô 1 (mapZ = +57.5)
+  addRoadSegment(4.2, 47.5, 9.5, 22.5, 0, 0.042, false);
 
   // Clean circular asphalt pads at road bends & intersections to eliminate seams
   const junctionPadGeo = trackGeo(new THREE.CircleGeometry(5.8, 24));
@@ -150,12 +150,12 @@ export function buildOceanCityDistrict(
   const junctionCoords: [number, number][] = [
     [-37.1, -3.9],
     [4.0, 37.1],
-    [-56, -3.9],
-    [4.2, 62],
-    [-56, 62],
-    [53, 62],
-    [82, 62],
-    [-56, -59],
+    [-57.5, -3.9],
+    [4.2, 57.5],
+    [-57.5, 57.5],
+    [53, 57.5],
+    [82, 57.5],
+    [-57.5, -59.2],
     [53, -43],
     [82, -38.8],
   ];
@@ -182,7 +182,7 @@ export function buildOceanCityDistrict(
   mapGroup.add(bearGroup);
 
   // =========================================================================
-  // 3. L-SHAPED MEDITERRANEAN SHOPHOUSE TERRACES ALONG Đ. KINH ĐÔ & KINH ĐÔ 1
+  // 3. SYMMETRIC L-SHAPED MEDITERRANEAN SHOPHOUSE TERRACES (Đ. KINH ĐÔ & KINH ĐÔ 1)
   // =========================================================================
   const pastelColors = ['#f5d0c5', '#bfe3dc', '#f6e8c6', '#e8d7f1', '#d2e4f6'];
   const pastelMats = pastelColors.map((hex) => {
@@ -221,24 +221,22 @@ export function buildOceanCityDistrict(
     mapGroup.add(ac);
   };
 
-  // Wing A: 9 continuous shophouses parallel to Đ. Kinh Đô (mapX = -45.5, mapZ = +4.5..+48.5)
-  const wingACount = 9;
-  const wingAStep = 4.9;
-  for (let i = 0; i < wingACount; i++) {
-    const mz = 4.5 + (i + 0.5) * wingAStep;
-    addTerraceUnit(-45.5, mz, wingAStep, 6.2, Math.PI / 2, i);
+  // Wing A: 7 continuous shophouses parallel to Đ. Kinh Đô (mapX = -46.0, mapZ = +5.8..+42.9)
+  const wingCount = 7;
+  const wingStep = 5.3;
+  for (let i = 0; i < wingCount; i++) {
+    const mz = 5.8 + (i + 0.5) * wingStep;
+    addTerraceUnit(-46.0, mz, wingStep, 6.2, Math.PI / 2, i);
   }
 
-  // Wing B: 8 continuous shophouses parallel to Kinh Đô 1 (mapZ = +51.2, mapX = -42.4..-3.2)
-  const wingBCount = 8;
-  const wingBStep = 4.9;
-  for (let i = 0; i < wingBCount; i++) {
-    const mx = -42.4 + (i + 0.5) * wingBStep;
-    addTerraceUnit(mx, 51.2, wingBStep, 6.2, 0, i + 2);
+  // Wing B: 7 symmetric shophouses parallel to Kinh Đô 1 (mapZ = +46.0, mapX = -42.9..-5.8)
+  for (let i = 0; i < wingCount; i++) {
+    const mx = -42.9 + (i + 0.5) * wingStep;
+    addTerraceUnit(mx, 46.0, wingStep, 6.2, 0, i + 2);
   }
 
-  // Corner junction block connecting Wing A and Wing B at a crisp 90-degree L-corner
-  addTerraceUnit(-45.5, 51.2, 6.2, 6.2, 0, 4);
+  // Corner junction block connecting Wing A and Wing B at a crisp symmetric 90-degree L-corner
+  addTerraceUnit(-46.0, 46.0, 6.2, 6.2, 0, 4);
 
   // =========================================================================
   // 4. SURROUNDING OCEAN CITY URBAN BLOCKS (Strictly outside the red road perimeter)
@@ -322,10 +320,10 @@ export function buildOceanCityDistrict(
   // 5. TROPICAL PALMS & BOULEVARD TREES (Strictly inside parks & sidewalks)
   // =========================================================================
   const palmPositions: [number, number][] = [];
-  // Palms along ĐL San Hô Central Green Park Island (mapX 61..74, mapZ -32..+46)
+  // Palms along ĐL San Hô Central Green Park Island (mapX 61..74, mapZ -27.5..+40)
   for (let i = 0; i < 18; i++) {
     const px = 62 + (i % 3) * 5.2;
-    const pz = -30 + Math.floor(i / 3) * 14.5;
+    const pz = -27.5 + Math.floor(i / 3) * 13.5;
     palmPositions.push([px, pz]);
   }
   // Palms along Front Plaza edge facing Đ. Tô Quyền
@@ -362,13 +360,18 @@ export function buildOceanCityDistrict(
   palmLeafInst.computeBoundingSphere();
   mapGroup.add(palmTrunkInst, palmLeafInst);
 
-  // Broad-canopy trees inside European Garden & park edges
+  // Broad-canopy trees along ĐL San Hô park & Đ. Kinh Đô / Kinh Đô 1 sidewalks
   const treePositions: [number, number][] = [];
   for (let i = 0; i < 8; i++) {
     treePositions.push([63 + (i % 2) * 8.5, -22 + Math.floor(i / 2) * 18]);
   }
-  for (let i = 0; i < 8; i++) {
-    treePositions.push([-18 + (i % 4) * 10, 18 + Math.floor(i / 4) * 14]);
+  // Street trees along Đ. Kinh Đô sidewalk (mapX = -50.6)
+  for (let i = 0; i < 6; i++) {
+    treePositions.push([-50.6, 6.5 + i * 7.8]);
+  }
+  // Street trees along Kinh Đô 1 sidewalk (mapZ = +50.6)
+  for (let i = 0; i < 6; i++) {
+    treePositions.push([-45.0 + i * 7.8, 50.6]);
   }
 
   const tTrunkGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.24, 2.2, 6));
@@ -479,11 +482,11 @@ export function buildOceanCityDistrict(
         v.mesh.rotation.y = toQuyenRotY + (v.dir === 1 ? 0 : Math.PI);
       } else if (v.route === 'kinhdo') {
         const cz = 12 + t * 170;
-        v.mesh.position.set(-56 + v.laneOffset, 0.05, cz);
+        v.mesh.position.set(-57.5 + v.laneOffset, 0.05, cz);
         v.mesh.rotation.y = v.dir === 1 ? 0 : Math.PI;
       } else if (v.route === 'kinhdo1') {
         const cx = 12 + t * 220;
-        v.mesh.position.set(cx, 0.05, 62 + v.laneOffset);
+        v.mesh.position.set(cx, 0.05, 57.5 + v.laneOffset);
         v.mesh.rotation.y = v.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
       } else if (v.route === 'sanhoL') {
         const cz = 18 + t * 155;
