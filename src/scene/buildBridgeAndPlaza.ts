@@ -324,10 +324,12 @@ export function buildBridgeAndPlaza(
   const poleGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.14, 4.6, 8));
   const branchGeo = trackGeo(new THREE.BoxGeometry(0.95, 0.1, 0.1));
 
-  // Two rows along the front-right boulevard (Images 1, 2, 3, 4, 10)
+  // Row of colorful LED light-tree poles along the front sidewalk beside Đ. Tô Quyền
   for (let i = 0; i < 8; i++) {
-    const px = 14 + i * 4.8;
-    const pz = 42.5 - i * 2.3;
+    const mapX = -14 + i * 6.4;
+    const mapZ = -40.5 + (mapX - 4) * 0.1468;
+    const px = -0.7071 * (mapX + mapZ);
+    const pz = 0.7071 * (mapX - mapZ);
     const pMat = poleMaterials[i % poleMaterials.length];
 
     const pole = new THREE.Mesh(poleGeo, pMat);
@@ -358,12 +360,13 @@ export function buildBridgeAndPlaza(
   dropOff.receiveShadow = true;
   gardenGroup.add(dropOff);
 
-  // V-shaped stone courtyard floor extending behind drop-off
+  // Triangular stone courtyard floor fitting cleanly inside the L-shaped shophouses
   const gardenBaseShape = new THREE.Shape();
-  gardenBaseShape.moveTo(-26, -28);
-  gardenBaseShape.lineTo(26, -28);
-  gardenBaseShape.lineTo(12, -55);
-  gardenBaseShape.lineTo(-12, -55);
+  gardenBaseShape.moveTo(28.0, -30.5);
+  gardenBaseShape.lineTo(-3.8, -62.5);
+  gardenBaseShape.lineTo(-31.8, -34.8);
+  gardenBaseShape.lineTo(-27.0, -29.2);
+  gardenBaseShape.lineTo(27.0, -29.2);
   gardenBaseShape.closePath();
 
   const gardenBaseGeo = trackGeo(
@@ -389,11 +392,11 @@ export function buildBridgeAndPlaza(
     lawn.receiveShadow = true;
     gardenGroup.add(lawn);
   }
-  const sideLawnGeo = trackGeo(new THREE.BoxGeometry(6.2, 0.14, 11.0));
-  for (const sx of [-13.5, 13.5]) {
+  const sideLawnGeo = trackGeo(new THREE.BoxGeometry(5.6, 0.14, 9.6));
+  for (const sx of [-11.5, 11.5]) {
     const sLawn = new THREE.Mesh(sideLawnGeo, mats.lawnGreen);
-    sLawn.position.set(sx, 0.12, -38.5);
-    sLawn.rotation.y = sx < 0 ? 0.36 : -0.36;
+    sLawn.position.set(sx, 0.12, -39.5);
+    sLawn.rotation.y = sx < 0 ? 0.65 : -0.65;
     sLawn.receiveShadow = true;
     gardenGroup.add(sLawn);
   }
@@ -479,8 +482,8 @@ export function buildBridgeAndPlaza(
     gardenGroup.add(gGroup);
   };
 
-  buildGazebo(-12.5, -34.5, mats.redDome);
-  buildGazebo(12.5, -34.5, mats.whiteDome);
+  buildGazebo(-11.8, -36.5, mats.redDome);
+  buildGazebo(11.8, -36.5, mats.whiteDome);
 
   group.add(gardenGroup);
 

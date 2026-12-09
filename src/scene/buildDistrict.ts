@@ -4,7 +4,7 @@ import { createShophouseFacadeTexture } from './textures';
 
 interface MovingVehicle {
   mesh: THREE.Group;
-  axis: 'front' | 'leftDiag' | 'eastAve';
+  route: 'toquyen' | 'kinhdo' | 'kinhdo1' | 'sanhoL' | 'sanhoR';
   progress: number;
   speed: number;
   laneOffset: number;
@@ -41,7 +41,7 @@ export function buildOceanCityDistrict(
   };
 
   // =========================================================================
-  // 1. EXTENSIVE GROUND PLANE & MULTI-LANE BOULEVARD NETWORK
+  // 1. EXTENSIVE GROUND PLANE
   // =========================================================================
   const groundGeo = trackGeo(new THREE.PlaneGeometry(900, 900));
   groundGeo.rotateX(-Math.PI / 2);
@@ -50,68 +50,125 @@ export function buildOceanCityDistrict(
   ground.receiveShadow = true;
   group.add(ground);
 
+  // =========================================================================
+  // 2. SATELLITE-ALIGNED ROAD NETWORK (Matching red-outlined plan)
+  // Map frame rotated -135 deg (-3*PI/4) relative to mall local frame:
+  //   - Top: Đ. Tô Quyền (dual boulevard, tilted ~8.3 deg)
+  //   - Left: Đ. Kinh Đô (vertical)
+  //   - Bottom: Kinh Đô 1 (horizontal)
+  //   - Right: ĐL San Hô (dual vertical boulevard + central green park island)
+  // =========================================================================
+  const mapGroup = new THREE.Group();
+  mapGroup.rotation.y = (-Math.PI * 3) / 4;
+  group.add(mapGroup);
+
+  const plainAsphaltMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: '#3f4650',
+      roughness: 0.88,
+      metalness: 0.04,
+    })
+  );
+
   const addRoadSegment = (
     x: number,
     z: number,
     width: number,
     length: number,
     rotY: number,
-    hasMedian = false
+    yLevel = 0.03,
+    hasMedian = false,
+    medianWidth = 1.8
   ) => {
     const roadGeo = trackGeo(new THREE.PlaneGeometry(width, length));
     roadGeo.rotateX(-Math.PI / 2);
     const road = new THREE.Mesh(roadGeo, mats.roadAsphalt);
-    road.position.set(x, 0.03, z);
+    road.position.set(x, yLevel, z);
     road.rotation.y = rotY;
     road.receiveShadow = true;
-    group.add(road);
+    mapGroup.add(road);
 
     if (hasMedian) {
-      const medGeo = trackGeo(new THREE.BoxGeometry(2.2, 0.14, length));
+      const medGeo = trackGeo(new THREE.BoxGeometry(medianWidth, 0.14, length));
       const med = new THREE.Mesh(medGeo, mats.lawnGreen);
-      med.position.set(x, 0.07, z);
+      med.position.set(x, yLevel + 0.04, z);
       med.rotation.y = rotY;
       med.receiveShadow = true;
-      group.add(med);
+      mapGroup.add(med);
     }
   };
 
-  // Keep only rear background avenues and connect both flanks seamlessly into VinPalace drop-off (z = -23.5)
-  // Rear-East background street behind the East Anchor & French villas (ends cleanly at +60, -23.5)
-  addRoadSegment(79.9, -58.2, 11.2, 80, -0.52, false);
-  // Rear-West background street behind the West Anchor & Venice blocks (ends cleanly at -59, -23.5)
-  addRoadSegment(-80.2, -57.4, 11.2, 80, 0.56, false);
-  // East & West horizontal connectors linking into VinPalace drop-off (x = +-29, z = -23.5)
-  addRoadSegment(44.5, -23.5, 12.0, 32.0, Math.PI / 2, false);
-  addRoadSegment(-44.0, -23.5, 12.0, 31.0, Math.PI / 2, false);
+  // 1) Đ. Tô Quyền (Top dual-carriageway avenue with thin central median)
+  // Passes through (-56, -59) at West corner and (+53, -43) at ĐL San Hô
+  const toQuyenAngle = Math.atan2(16, 109); // ~0.1457 rad (~8.35 deg)
+  const toQuyenRotY = Math.PI / 2 - toQuyenAngle;
+  addRoadSegment(4, -50.2, 13.5, 280, toQuyenRotY, 0.035, true, 1.6);
 
-  // Smooth asphalt corner junction pads so the angled streets blend cleanly into the connectors
-  const plainAsphaltMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: '#3f4650', roughness: 0.88, metalness: 0.04 })
+  // 2) Đ. Kinh Đô (Left vertical avenue)
+  addRoadSegment(-56, 12, 10.5, 190, 0, 0.032, false);
+
+  // 3) Kinh Đô 1 (Bottom horizontal avenue)
+  addRoadSegment(12, 62, 11.0, 265, Math.PI / 2, 0.034, false);
+
+  // 4) ĐL San Hô (Right dual vertical boulevard + Central Green Park Island)
+  // Left carriageway passes directly underneath the Red Wave Bridge (at mapX = +53)
+  addRoadSegment(53, 18, 9.6, 175, 0, 0.033, false);
+  // Right carriageway (at mapX = +82)
+  addRoadSegment(82, 20, 9.6, 172, 0, 0.033, false);
+
+  // Central Green Park Island between ĐL San Hô left & right carriageways
+  // Features the exact V-pointed southern tip marked in red on the plan
+  const parkIslandShape = new THREE.Shape();
+  parkIslandShape.moveTo(58.8, -38.5);
+  parkIslandShape.lineTo(76.2, -36.0);
+  parkIslandShape.lineTo(76.2, 48.0);
+  parkIslandShape.lineTo(67.5, 55.2);
+  parkIslandShape.lineTo(58.8, 48.0);
+  parkIslandShape.closePath();
+
+  const parkIslandGeo = trackGeo(
+    new THREE.ExtrudeGeometry(parkIslandShape, {
+      depth: 0.14,
+      bevelEnabled: false,
+    })
   );
-  const cornerPadGeo = trackGeo(new THREE.CircleGeometry(6.0, 24));
-  cornerPadGeo.rotateX(-Math.PI / 2);
-  for (const cx of [-59, 60]) {
-    const pad = new THREE.Mesh(cornerPadGeo, plainAsphaltMat);
-    pad.position.set(cx, 0.036, -23.5);
+  parkIslandGeo.rotateX(Math.PI / 2);
+  parkIslandGeo.translate(0, 0.14, 0);
+  const parkIsland = new THREE.Mesh(parkIslandGeo, mats.lawnGreen);
+  parkIsland.receiveShadow = true;
+  mapGroup.add(parkIsland);
+
+  // Internal VinPalace / Vinpearl Theatre service driveway connectors:
+  // Top-left horizontal link from Đ. Kinh Đô (mapX = -56) into dropOff (-37.1, -3.9)
+  addRoadSegment(-46.8, -3.9, 9.5, 21.0, Math.PI / 2, 0.042, false);
+  // Bottom vertical link from dropOff (+3.9, +37.1) straight down into Kinh Đô 1 (mapZ = +62)
+  addRoadSegment(4.2, 49.5, 9.5, 26.5, 0, 0.042, false);
+
+  // Clean circular asphalt pads at road bends & intersections to eliminate seams
+  const junctionPadGeo = trackGeo(new THREE.CircleGeometry(5.8, 24));
+  junctionPadGeo.rotateX(-Math.PI / 2);
+  const junctionCoords: [number, number][] = [
+    [-37.1, -3.9],
+    [4.0, 37.1],
+    [-56, -3.9],
+    [4.2, 62],
+    [-56, 62],
+    [53, 62],
+    [82, 62],
+    [-56, -59],
+    [53, -43],
+    [82, -38.8],
+  ];
+  for (const [jx, jz] of junctionCoords) {
+    const pad = new THREE.Mesh(junctionPadGeo, plainAsphaltMat);
+    pad.position.set(jx, 0.038, jz);
     pad.receiveShadow = true;
-    group.add(pad);
+    mapGroup.add(pad);
   }
 
-  // Far rear avenue behind European Garden
-  addRoadSegment(0, -68, 12.0, 240, Math.PI / 2, false);
-
-  // Palm grove park triangle across the Red Wave Bridge (-X, +Z, Images 1 & 3)
-  const parkGeo = trackGeo(new THREE.BoxGeometry(28, 0.14, 34));
-  const parkMesh = new THREE.Mesh(parkGeo, mats.lawnGreen);
-  parkMesh.position.set(-64, 0.06, 52);
-  parkMesh.rotation.y = -0.66;
-  parkMesh.receiveShadow = true;
-  group.add(parkMesh);
-
-  // Red Art Bear Sculpture on the Front-Left corner plaza (visible bottom-left of Image 1!)
+  // Red Art Bear Sculpture on the ĐL San Hô park landing near the Red Wave Bridge
   const bearGroup = new THREE.Group();
-  bearGroup.position.set(-55, 0.15, 58);
+  bearGroup.position.set(66, 0.15, 13);
   const bearMat = trackMat(
     new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.35, metalness: 0.1 })
   );
@@ -122,10 +179,10 @@ export function buildOceanCityDistrict(
   bHead.position.y = 2.6;
   bHead.castShadow = true;
   bearGroup.add(bBody, bHead);
-  group.add(bearGroup);
+  mapGroup.add(bearGroup);
 
   // =========================================================================
-  // 2. MEDITERRANEAN / VENETIAN PASTEL SHOPHOUSES AROUND REAR GARDEN (Images 5, 6, 8, 11)
+  // 3. L-SHAPED MEDITERRANEAN SHOPHOUSE TERRACES ALONG Đ. KINH ĐÔ & KINH ĐÔ 1
   // =========================================================================
   const pastelColors = ['#f5d0c5', '#bfe3dc', '#f6e8c6', '#e8d7f1', '#d2e4f6'];
   const pastelMats = pastelColors.map((hex) => {
@@ -134,78 +191,57 @@ export function buildOceanCityDistrict(
     return trackMat(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.78 }));
   });
 
-  const buildRearGardenTerrace = (
-    startX: number,
-    startZ: number,
-    endX: number,
-    endZ: number,
-    count: number,
-    rotY: number
+  const addTerraceUnit = (
+    mx: number,
+    mz: number,
+    width: number,
+    depth: number,
+    rotY: number,
+    colorIndex: number
   ) => {
-    const unitGeo = trackGeo(new THREE.BoxGeometry(5.8, 8.2, 6.2));
-    const parapetGeo = trackGeo(new THREE.BoxGeometry(6.0, 0.55, 6.4));
-    const acGeo = trackGeo(new THREE.BoxGeometry(0.9, 0.6, 0.7));
+    const unitGeo = trackGeo(new THREE.BoxGeometry(width, 8.2, depth));
+    const parapetGeo = trackGeo(new THREE.BoxGeometry(width + 0.15, 0.55, depth + 0.15));
+    const acGeo = trackGeo(new THREE.BoxGeometry(0.95, 0.55, 0.75));
 
-    for (let i = 0; i < count; i++) {
-      const t = (i + 0.5) / count;
-      const x = THREE.MathUtils.lerp(startX, endX, t);
-      const z = THREE.MathUtils.lerp(startZ, endZ, t);
+    const b = new THREE.Mesh(unitGeo, pastelMats[colorIndex % pastelMats.length]);
+    b.position.set(mx, 4.1, mz);
+    b.rotation.y = rotY;
+    b.castShadow = true;
+    b.receiveShadow = true;
+    mapGroup.add(b);
 
-      const b = new THREE.Mesh(unitGeo, pastelMats[i % pastelMats.length]);
-      b.position.set(x, 4.1, z);
-      b.rotation.y = rotY;
-      b.castShadow = true;
-      b.receiveShadow = true;
-      group.add(b);
+    const cap = new THREE.Mesh(parapetGeo, mats.classicalStone);
+    cap.position.set(mx, 8.45, mz);
+    cap.rotation.y = rotY;
+    mapGroup.add(cap);
 
-      const cap = new THREE.Mesh(parapetGeo, mats.classicalStone);
-      cap.position.set(x, 8.45, z);
-      cap.rotation.y = rotY;
-      group.add(cap);
-
-      // Rooftop AC units (visible in Images 5, 6, 8!)
-      const ac = new THREE.Mesh(acGeo, mats.rooftopDuct);
-      ac.position.set(x, 8.95, z);
-      ac.rotation.y = rotY;
-      group.add(ac);
-    }
+    const ac = new THREE.Mesh(acGeo, mats.rooftopDuct);
+    ac.position.set(mx, 8.95, mz);
+    ac.rotation.y = rotY;
+    mapGroup.add(ac);
   };
 
-  // Left & right Mediterranean shophouse rows framing the V-garden
-  buildRearGardenTerrace(-28, -32, -13, -57, 5, -1.0);
-  buildRearGardenTerrace(28, -32, 13, -57, 5, 1.0);
-
-  // Front-Left Grand World peaked-roof shophouse block across the street (Images 1 & 3)
-  const gwRoofMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.65, metalness: 0.15 })
-  );
-  const gwWallTex = createShophouseFacadeTexture(maxAnisotropy, '#edeae4', '#1e293b');
-  textures.push(gwWallTex);
-  const gwWallMat = trackMat(new THREE.MeshStandardMaterial({ map: gwWallTex, roughness: 0.76 }));
-
-  const gwBodyGeo = trackGeo(new THREE.BoxGeometry(6.8, 8.8, 7.2));
-  const gwRoofGeo = trackGeo(new THREE.ConeGeometry(5.1, 2.8, 4));
-  gwRoofGeo.rotateY(Math.PI / 4);
-
-  for (let i = 0; i < 9; i++) {
-    const x = -66 - i * 4.6;
-    const z = 48 - i * 6.0;
-    const body = new THREE.Mesh(gwBodyGeo, gwWallMat);
-    body.position.set(x, 4.4, z);
-    body.rotation.y = -0.66;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    group.add(body);
-
-    const roof = new THREE.Mesh(gwRoofGeo, gwRoofMat);
-    roof.position.set(x, 10.2, z);
-    roof.rotation.y = -0.66 + Math.PI / 4;
-    roof.castShadow = true;
-    group.add(roof);
+  // Wing A: 9 continuous shophouses parallel to Đ. Kinh Đô (mapX = -45.5, mapZ = +4.5..+48.5)
+  const wingACount = 9;
+  const wingAStep = 4.9;
+  for (let i = 0; i < wingACount; i++) {
+    const mz = 4.5 + (i + 0.5) * wingAStep;
+    addTerraceUnit(-45.5, mz, wingAStep, 6.2, Math.PI / 2, i);
   }
 
+  // Wing B: 8 continuous shophouses parallel to Kinh Đô 1 (mapZ = +51.2, mapX = -42.4..-3.2)
+  const wingBCount = 8;
+  const wingBStep = 4.9;
+  for (let i = 0; i < wingBCount; i++) {
+    const mx = -42.4 + (i + 0.5) * wingBStep;
+    addTerraceUnit(mx, 51.2, wingBStep, 6.2, 0, i + 2);
+  }
+
+  // Corner junction block connecting Wing A and Wing B at a crisp 90-degree L-corner
+  addTerraceUnit(-45.5, 51.2, 6.2, 6.2, 0, 4);
+
   // =========================================================================
-  // 3. SURROUNDING OCEAN CITY URBAN GRID (InstancedMesh French Villas & Venice Blocks)
+  // 4. SURROUNDING OCEAN CITY URBAN BLOCKS (Strictly outside the red road perimeter)
   // =========================================================================
   const frenchWallTex = createShophouseFacadeTexture(maxAnisotropy, '#f4f1ea', '#1e293b');
   textures.push(frenchWallTex);
@@ -216,22 +252,32 @@ export function buildOceanCityDistrict(
     new THREE.MeshStandardMaterial({ color: '#1f2d3d', roughness: 0.72, metalness: 0.12 })
   );
 
-  // Collect villa positions in neat parallel avenues (+X side & -Z far horizon, Images 1, 3, 4, 9, 10)
   const villaTransforms: { x: number; z: number; rot: number; sx: number; sz: number }[] = [];
-  for (let row = 0; row < 6; row++) {
-    for (let col = 0; col < 14; col++) {
-      const x = 62 + row * 19 + col * 8.2;
-      const z = -12 - col * 9.5 + row * 4.5;
-      if (x > 260 || z < -220) continue;
-      villaTransforms.push({ x, z, rot: -0.52, sx: 6.2, sz: 7.4 });
+
+  // West of Đ. Kinh Đô (mapX < -66)
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 10; col++) {
+      const mx = -70 - row * 14.5;
+      const mz = -48 + col * 12.0;
+      villaTransforms.push({ x: mx, z: mz, rot: 0, sx: 6.4, sz: 7.4 });
     }
   }
-  // Distant background French villas behind the garden & left
+  // East of ĐL San Hô (mapX > +92)
   for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 16; col++) {
-      const x = -120 + col * 14.5;
-      const z = -92 - row * 19.0;
-      villaTransforms.push({ x, z, rot: 0, sx: 6.4, sz: 7.2 });
+    for (let col = 0; col < 10; col++) {
+      const mx = 95 + row * 14.5;
+      const mz = -32 + col * 11.5;
+      villaTransforms.push({ x: mx, z: mz, rot: 0, sx: 6.4, sz: 7.4 });
+    }
+  }
+  // South of Kinh Đô 1 (mapZ > +73)
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 12; col++) {
+      const mx = -52 + col * 12.2;
+      const mz = 76 + row * 15.0;
+      // Leave gap for ĐL San Hô south continuation (mapX 46..88)
+      if (mx > 46 && mx < 88) continue;
+      villaTransforms.push({ x: mx, z: mz, rot: Math.PI / 2, sx: 6.4, sz: 7.4 });
     }
   }
 
@@ -267,61 +313,25 @@ export function buildOceanCityDistrict(
   villaBodyInst.userData = {
     landmarkId: 'ocean-city-villas',
     title: 'Phân khu Đô thị & Shophouse Ocean City',
-    subtitle: 'Quần thể nhà phố thương mại tân cổ điển Pháp & Venice bao quanh trung tâm thương mại',
+    subtitle: 'Quần thể nhà phố thương mại bao quanh trục Đ. Tô Quyền, Đ. Kinh Đô, Kinh Đô 1 & ĐL San Hô',
   };
   interactables.push(villaBodyInst);
-  group.add(villaBodyInst, villaRoofInst);
-
-  // Colorful Venice / K-Town Blocks on the -X, -Z quadrant (Images 5, 8, 9)
-  const venicePalette = [
-    new THREE.Color('#f97316'),
-    new THREE.Color('#06b6d4'),
-    new THREE.Color('#eab308'),
-    new THREE.Color('#ec4899'),
-    new THREE.Color('#f8fafc'),
-    new THREE.Color('#38bdf8'),
-  ];
-  const veniceTransforms: { x: number; z: number; rot: number }[] = [];
-  for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 10; col++) {
-      const x = -78 - col * 9.5 - row * 12;
-      const z = -18 - col * 6.5 - row * 11;
-      veniceTransforms.push({ x, z, rot: 0.56 });
-    }
-  }
-  const veniceGeo = trackGeo(new THREE.BoxGeometry(6.8, 8.4, 6.8));
-  const veniceMat = trackMat(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 }));
-  const veniceInst = new THREE.InstancedMesh(veniceGeo, veniceMat, veniceTransforms.length);
-  veniceInst.castShadow = true;
-  veniceInst.receiveShadow = true;
-  veniceTransforms.forEach((vt, idx) => {
-    dummy.position.set(vt.x, 4.2, vt.z);
-    dummy.rotation.set(0, vt.rot, 0);
-    dummy.scale.set(1, 0.9 + ((idx * 17) % 5) * 0.06, 1);
-    dummy.updateMatrix();
-    veniceInst.setMatrixAt(idx, dummy.matrix);
-    veniceInst.setColorAt(idx, venicePalette[idx % venicePalette.length]);
-  });
-  veniceInst.instanceMatrix.needsUpdate = true;
-  if (veniceInst.instanceColor) veniceInst.instanceColor.needsUpdate = true;
-  veniceInst.computeBoundingSphere();
-  group.add(veniceInst);
+  mapGroup.add(villaBodyInst, villaRoofInst);
 
   // =========================================================================
-  // 4. INSTANCED TROPICAL PALM TREES & BOULEVARD CANOPY TREES
+  // 5. TROPICAL PALMS & BOULEVARD TREES (Strictly inside parks & sidewalks)
   // =========================================================================
   const palmPositions: [number, number][] = [];
-  // Front plaza & Red Bridge palm park
-  for (let i = 0; i < 12; i++) {
-    palmPositions.push([-48 - (i % 4) * 5.2, 34 + Math.floor(i / 4) * 6.5]);
+  // Palms along ĐL San Hô Central Green Park Island (mapX 61..74, mapZ -32..+46)
+  for (let i = 0; i < 18; i++) {
+    const px = 62 + (i % 3) * 5.2;
+    const pz = -30 + Math.floor(i / 3) * 14.5;
+    palmPositions.push([px, pz]);
   }
-  // Front plaza promenade palms
-  for (let i = 0; i < 10; i++) {
-    palmPositions.push([-22 + i * 5.5, 29 + Math.abs(i - 4.5) * 0.8]);
-  }
-  // Right boulevard street palms
+  // Palms along Front Plaza edge facing Đ. Tô Quyền
   for (let i = 0; i < 8; i++) {
-    palmPositions.push([18 + i * 6.2, 46 - i * 3.1]);
+    const t = i / 7;
+    palmPositions.push([-16 + t * 52, -38 + t * 14]);
   }
 
   const pTrunkGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.28, 4.4, 7));
@@ -350,18 +360,15 @@ export function buildOceanCityDistrict(
   palmLeafInst.instanceMatrix.needsUpdate = true;
   palmTrunkInst.computeBoundingSphere();
   palmLeafInst.computeBoundingSphere();
-  group.add(palmTrunkInst, palmLeafInst);
+  mapGroup.add(palmTrunkInst, palmLeafInst);
 
-  // Broad-canopy boulevard & garden trees
+  // Broad-canopy trees inside European Garden & park edges
   const treePositions: [number, number][] = [];
-  for (let i = 0; i < 12; i++) {
-    treePositions.push([10 + i * 7.5, 50 - i * 3.6]);
-  }
-  for (let i = 0; i < 10; i++) {
-    treePositions.push([56 + i * 2.4, -8 - i * 4.8]);
+  for (let i = 0; i < 8; i++) {
+    treePositions.push([63 + (i % 2) * 8.5, -22 + Math.floor(i / 2) * 18]);
   }
   for (let i = 0; i < 8; i++) {
-    treePositions.push([-16 + (i % 4) * 10, -28 - Math.floor(i / 4) * 14]);
+    treePositions.push([-18 + (i % 4) * 10, 18 + Math.floor(i / 4) * 14]);
   }
 
   const tTrunkGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.24, 2.2, 6));
@@ -388,10 +395,10 @@ export function buildOceanCityDistrict(
   tLeafInst.instanceMatrix.needsUpdate = true;
   tTrunkInst.computeBoundingSphere();
   tLeafInst.computeBoundingSphere();
-  group.add(tTrunkInst, tLeafInst);
+  mapGroup.add(tTrunkInst, tLeafInst);
 
   // =========================================================================
-  // 5. ANIMATED URBAN TRAFFIC (Xanh SM Cyan Taxis, Buses, Sedans)
+  // 6. ANIMATED URBAN TRAFFIC ALONG THE 4 MAIN ROADS
   // =========================================================================
   const trafficGroup = new THREE.Group();
   const vehicles: MovingVehicle[] = [];
@@ -427,35 +434,66 @@ export function buildOceanCityDistrict(
     return vg;
   };
 
-  // Spawn vehicles strictly along the remaining far-rear avenue (z = -68)
-  for (let i = 0; i < 12; i++) {
+  const routes: MovingVehicle['route'][] = ['toquyen', 'kinhdo', 'kinhdo1', 'sanhoL', 'sanhoR'];
+  for (let i = 0; i < 20; i++) {
     const isBus = i % 5 === 0;
     const color = isBus
       ? busColors[(i / 5) | 0 % busColors.length]
       : carColors[i % carColors.length];
     const vMesh = createVehicleMesh(isBus, color);
+    const route = routes[i % routes.length];
     const dir: 1 | -1 = i % 2 === 0 ? 1 : -1;
-    const laneOffset = dir === 1 ? 2.6 + (i % 2) * 1.4 : -2.6 - (i % 2) * 1.4;
+    const laneOffset =
+      route === 'toquyen'
+        ? dir === 1
+          ? 3.4
+          : -3.4
+        : dir === 1
+          ? 2.2
+          : -2.2;
     vehicles.push({
       mesh: vMesh,
-      axis: 'front',
-      progress: (i * 0.17) % 1,
-      speed: isBus ? 0.04 : 0.06 + (i % 3) * 0.01,
+      route,
+      progress: (i * 0.13) % 1,
+      speed: isBus ? 0.04 : 0.062 + (i % 3) * 0.01,
       laneOffset,
       dir,
     });
     trafficGroup.add(vMesh);
   }
-  group.add(trafficGroup);
+  mapGroup.add(trafficGroup);
+
+  const cosTQ = Math.cos(toQuyenAngle);
+  const sinTQ = Math.sin(toQuyenAngle);
 
   const updateTraffic = (delta: number) => {
     for (const v of vehicles) {
       v.progress = (v.progress + v.dir * v.speed * delta + 1) % 1;
-      const t = v.progress - 0.5; // -0.5 .. 0.5
-      const cx = t * 210;
-      const cz = -68 + v.laneOffset;
-      v.mesh.position.set(cx, 0.05, cz);
-      v.mesh.rotation.y = v.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
+      const t = v.progress - 0.5;
+
+      if (v.route === 'toquyen') {
+        const along = t * 230;
+        const cx = 4 + along * cosTQ - v.laneOffset * sinTQ;
+        const cz = -50.2 + along * sinTQ + v.laneOffset * cosTQ;
+        v.mesh.position.set(cx, 0.05, cz);
+        v.mesh.rotation.y = toQuyenRotY + (v.dir === 1 ? 0 : Math.PI);
+      } else if (v.route === 'kinhdo') {
+        const cz = 12 + t * 170;
+        v.mesh.position.set(-56 + v.laneOffset, 0.05, cz);
+        v.mesh.rotation.y = v.dir === 1 ? 0 : Math.PI;
+      } else if (v.route === 'kinhdo1') {
+        const cx = 12 + t * 220;
+        v.mesh.position.set(cx, 0.05, 62 + v.laneOffset);
+        v.mesh.rotation.y = v.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
+      } else if (v.route === 'sanhoL') {
+        const cz = 18 + t * 155;
+        v.mesh.position.set(53 + v.laneOffset, 0.05, cz);
+        v.mesh.rotation.y = v.dir === 1 ? 0 : Math.PI;
+      } else {
+        const cz = 20 + t * 150;
+        v.mesh.position.set(82 + v.laneOffset, 0.05, cz);
+        v.mesh.rotation.y = v.dir === 1 ? 0 : Math.PI;
+      }
     }
   };
   updateTraffic(0.016);
