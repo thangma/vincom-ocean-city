@@ -121,9 +121,8 @@ export function buildOceanCityDistrict(
   const parkIslandShape = new THREE.Shape();
   parkIslandShape.moveTo(58.8, -32.2);
   parkIslandShape.lineTo(76.2, -29.7);
-  parkIslandShape.lineTo(76.2, 43.5);
-  parkIslandShape.lineTo(67.5, 50.2);
-  parkIslandShape.lineTo(58.8, 43.5);
+  parkIslandShape.lineTo(76.2, 47.5);
+  parkIslandShape.lineTo(58.8, 47.5);
   parkIslandShape.closePath();
 
   const parkIslandGeo = trackGeo(

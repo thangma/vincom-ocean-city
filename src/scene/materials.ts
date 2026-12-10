@@ -73,9 +73,10 @@ export function createSceneMaterials(
   const diagridCladding = new THREE.MeshStandardMaterial({
     map: diagrid.map,
     bumpMap: diagrid.bumpMap,
-    bumpScale: 0.35,
-    roughness: 0.42,
-    metalness: 0.58,
+    bumpScale: 0.38,
+    roughness: 0.36,
+    metalness: 0.65,
+    envMapIntensity: 1.15,
   });
 
   const waveCladding = new THREE.MeshStandardMaterial({

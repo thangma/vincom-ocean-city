@@ -66,7 +66,7 @@ export function createDiagridTextures(maxAnisotropy: number) {
       const cx = c * cellW + (r % 2 === 0 ? 0 : cellW * 0.5);
       const cy = r * cellH;
 
-      // Left-lit facet of diamond fin
+      // Left-lit facet of champagne metallic diamond fin
       ctx.beginPath();
       ctx.moveTo(cx, cy - cellH * 0.5);
       ctx.lineTo(cx + cellW * 0.46, cy);
@@ -74,9 +74,9 @@ export function createDiagridTextures(maxAnisotropy: number) {
       ctx.lineTo(cx - cellW * 0.08, cy);
       ctx.closePath();
       const gradL = ctx.createLinearGradient(cx - cellW * 0.2, cy, cx + cellW * 0.45, cy);
-      gradL.addColorStop(0, '#eef2f6');
-      gradL.addColorStop(0.5, '#cbd4df');
-      gradL.addColorStop(1, '#7c8999');
+      gradL.addColorStop(0, '#f3ecdf');
+      gradL.addColorStop(0.5, '#d9c8ae');
+      gradL.addColorStop(1, '#98866c');
       ctx.fillStyle = gradL;
       ctx.fill();
 
@@ -87,7 +87,7 @@ export function createDiagridTextures(maxAnisotropy: number) {
       ctx.lineTo(cx, cy + cellH * 0.42);
       ctx.lineTo(cx - cellW * 0.08, cy);
       ctx.closePath();
-      ctx.fillStyle = '#2c394a';
+      ctx.fillStyle = '#252d3a';
       ctx.fill();
 
       // Bump height for diamond ribs
