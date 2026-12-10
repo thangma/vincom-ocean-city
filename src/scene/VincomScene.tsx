@@ -2,9 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import type { FpsTouchBridge } from '../components/FpsOverlay';
 import { buildBridgeAndPlaza, BridgeAndPlazaResult } from './buildBridgeAndPlaza';
 import { buildOceanCityDistrict, DistrictBuildResult } from './buildDistrict';
 import { buildVincomMall, MallBuildResult } from './buildMall';
+import { buildMetro, MetroBuildResult } from './buildMetro';
+import { pickSafeSpawnForPreset } from './fpsCollision';
+import { FpsController } from './fpsController';
 import { createSceneMaterials, SceneMaterials } from './materials';
 import {
   CAMERA_PRESETS,
@@ -21,16 +25,22 @@ export interface SelectedLandmark {
 
 interface VincomSceneProps {
   activePreset: CameraPresetId;
+  presetNonce: number;
   lightingMode: LightingMode;
   facadeTheme: FacadeTheme;
   trafficEnabled: boolean;
   autoRotate: boolean;
+  fpsMode: boolean;
+  touchBridgeRef: React.MutableRefObject<FpsTouchBridge | null>;
+  onPointerLockChange: (locked: boolean) => void;
+  onExitFps: () => void;
   onSelectLandmark: (info: SelectedLandmark | null, presetId?: CameraPresetId) => void;
 }
 
 // Pre-allocated math helpers outside render loop (zero GC)
 const _targetPos = new THREE.Vector3();
 const _targetLook = new THREE.Vector3();
+const _fpsForward = new THREE.Vector3();
 const _mouse = new THREE.Vector2();
 
 function detectSoftwareWebGL(): boolean {
@@ -50,10 +60,15 @@ function detectSoftwareWebGL(): boolean {
 
 export function VincomScene({
   activePreset,
+  presetNonce,
   lightingMode,
   facadeTheme,
   trafficEnabled,
   autoRotate,
+  fpsMode,
+  touchBridgeRef,
+  onPointerLockChange,
+  onExitFps,
   onSelectLandmark,
 }: VincomSceneProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -65,14 +80,22 @@ export function VincomScene({
     bridgePlaza: BridgeAndPlazaResult;
     district: DistrictBuildResult;
     controls: OrbitControls;
+    camera: THREE.PerspectiveCamera;
+    fps: FpsController;
     applyLighting: (mode: LightingMode) => void;
     transitionTo: (presetId: CameraPresetId) => void;
+    cancelTransition: () => void;
+    activePreset: CameraPresetId;
     trafficEnabled: boolean;
     autoRotate: boolean;
   } | null>(null);
 
   const onSelectLandmarkRef = useRef(onSelectLandmark);
   onSelectLandmarkRef.current = onSelectLandmark;
+  const onPointerLockChangeRef = useRef(onPointerLockChange);
+  onPointerLockChangeRef.current = onPointerLockChange;
+  const onExitFpsRef = useRef(onExitFps);
+  onExitFpsRef.current = onExitFps;
 
   useEffect(() => {
     const container = mountRef.current;
@@ -98,6 +121,10 @@ export function VincomScene({
 
     const handleContextLost = (e: Event) => {
       e.preventDefault();
+      if (sceneControllersRef.current?.fps.isActive()) {
+        sceneControllersRef.current.fps.exit();
+        onExitFpsRef.current();
+      }
       setContextLost(true);
     };
     const handleContextRestored = () => {
@@ -119,7 +146,7 @@ export function VincomScene({
     const camera = new THREE.PerspectiveCamera(
       46,
       container.clientWidth / container.clientHeight,
-      0.5,
+      0.25,
       900
     );
     const initialPreset = CAMERA_PRESETS[0];
@@ -129,7 +156,7 @@ export function VincomScene({
     controls.target.set(...initialPreset.target);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.06;
-    controls.minDistance = 18;
+    controls.minDistance = 2.5;
     controls.maxDistance = 240;
     controls.maxPolarAngle = Math.PI * 0.485;
     controls.minPolarAngle = 0.05;
@@ -166,15 +193,18 @@ export function VincomScene({
     const mall: MallBuildResult = buildVincomMall(materials, maxAnisotropy);
     const bridgePlaza: BridgeAndPlazaResult = buildBridgeAndPlaza(materials, facadeTheme);
     const district: DistrictBuildResult = buildOceanCityDistrict(materials, maxAnisotropy);
+    const metro: MetroBuildResult = buildMetro(materials, maxAnisotropy, isSoftwareGl);
 
     scene.add(district.group);
     scene.add(bridgePlaza.group);
     scene.add(mall.group);
+    scene.add(metro.group);
 
     const interactables = [
       ...mall.interactables,
       ...bridgePlaza.interactables,
       ...district.interactables,
+      ...metro.interactables,
     ];
 
     // Lighting Mode Switcher
@@ -195,6 +225,7 @@ export function VincomScene({
         renderer.toneMappingExposure = 1.08;
         materials.setNightEmissive(0);
         bridgePlaza.setNightFactor(0);
+        metro.setNightFactor(0);
       } else if (mode === 'golden') {
         skyColor.set('#e8b896');
         scene.background = skyColor;
@@ -211,6 +242,7 @@ export function VincomScene({
         renderer.toneMappingExposure = 1.04;
         materials.setNightEmissive(0.48);
         bridgePlaza.setNightFactor(0.55);
+        metro.setNightFactor(0.55);
       } else {
         skyColor.set('#0e1a2b');
         scene.background = skyColor;
@@ -227,6 +259,7 @@ export function VincomScene({
         renderer.toneMappingExposure = 1.15;
         materials.setNightEmissive(1.0);
         bridgePlaza.setNightFactor(1.0);
+        metro.setNightFactor(1.0);
       }
     };
 
@@ -257,12 +290,24 @@ export function VincomScene({
     let pointerDownX = 0;
     let pointerDownY = 0;
 
+    const fps = new FpsController(camera, renderer.domElement, {
+      onPointerLockChange: (locked) => onPointerLockChangeRef.current(locked),
+      onRequestExitFps: () => onExitFpsRef.current(),
+    });
+
+    touchBridgeRef.current = {
+      setMove: (x, z) => fps.setVirtualMove(x, z),
+      lookDelta: (dx, dy) => fps.applyTouchLookDelta(dx, dy),
+      requestLock: () => fps.tryRequestPointerLock(),
+    };
+
     const handlePointerDown = (e: PointerEvent) => {
       pointerDownX = e.clientX;
       pointerDownY = e.clientY;
     };
 
     const handlePointerUp = (e: PointerEvent) => {
+      if (fps.isActive()) return; // Do not jump Orbit presets or trigger popups while walking
       const dist = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
       if (dist > 6) return; // Dragging orbit controls, not a click
 
@@ -294,8 +339,12 @@ export function VincomScene({
       bridgePlaza,
       district,
       controls,
+      camera,
+      fps,
       applyLighting,
       transitionTo,
+      cancelTransition,
+      activePreset,
       trafficEnabled,
       autoRotate,
     };
@@ -349,27 +398,32 @@ export function VincomScene({
         district.updateTraffic(delta);
       }
 
-      if (isTransitioning) {
-        camera.position.x = THREE.MathUtils.damp(camera.position.x, _targetPos.x, 4.8, delta);
-        camera.position.y = THREE.MathUtils.damp(camera.position.y, _targetPos.y, 4.8, delta);
-        camera.position.z = THREE.MathUtils.damp(camera.position.z, _targetPos.z, 4.8, delta);
+      if (fps.isActive()) {
+        fps.update(delta);
+      } else {
+        if (isTransitioning) {
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, _targetPos.x, 4.8, delta);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, _targetPos.y, 4.8, delta);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, _targetPos.z, 4.8, delta);
 
-        controls.target.x = THREE.MathUtils.damp(controls.target.x, _targetLook.x, 5.2, delta);
-        controls.target.y = THREE.MathUtils.damp(controls.target.y, _targetLook.y, 5.2, delta);
-        controls.target.z = THREE.MathUtils.damp(controls.target.z, _targetLook.z, 5.2, delta);
+          controls.target.x = THREE.MathUtils.damp(controls.target.x, _targetLook.x, 5.2, delta);
+          controls.target.y = THREE.MathUtils.damp(controls.target.y, _targetLook.y, 5.2, delta);
+          controls.target.z = THREE.MathUtils.damp(controls.target.z, _targetLook.z, 5.2, delta);
 
-        if (
-          camera.position.distanceTo(_targetPos) < 0.25 &&
-          controls.target.distanceTo(_targetLook) < 0.25
-        ) {
-          camera.position.copy(_targetPos);
-          controls.target.copy(_targetLook);
-          isTransitioning = false;
+          if (
+            camera.position.distanceTo(_targetPos) < 0.25 &&
+            controls.target.distanceTo(_targetLook) < 0.25
+          ) {
+            camera.position.copy(_targetPos);
+            controls.target.copy(_targetLook);
+            isTransitioning = false;
+          }
         }
-      }
 
-      controls.autoRotate = Boolean(!isSoftwareGl && ctrl?.autoRotate && !isTransitioning);
-      controls.update();
+        controls.maxPolarAngle = controls.target.y < -0.5 ? Math.PI * 0.72 : Math.PI * 0.485;
+        controls.autoRotate = Boolean(!isSoftwareGl && ctrl?.autoRotate && !isTransitioning);
+        controls.update();
+      }
       renderer.render(scene, camera);
 
       if (isSoftwareGl) {
@@ -392,7 +446,10 @@ export function VincomScene({
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
 
+      touchBridgeRef.current = null;
+      fps.dispose();
       controls.dispose();
+      metro.dispose();
       mall.dispose();
       bridgePlaza.dispose();
       district.dispose();
@@ -410,8 +467,39 @@ export function VincomScene({
 
   // Synchronize React props cleanly without re-creating WebGL context
   useEffect(() => {
-    sceneControllersRef.current?.transitionTo(activePreset);
-  }, [activePreset]);
+    const ctrl = sceneControllersRef.current;
+    if (!ctrl) return;
+    ctrl.activePreset = activePreset;
+    if (!ctrl.fps.isActive()) {
+      ctrl.transitionTo(activePreset);
+    }
+  }, [activePreset, presetNonce]);
+
+  useEffect(() => {
+    const ctrl = sceneControllersRef.current;
+    if (!ctrl) return;
+    if (fpsMode) {
+      ctrl.cancelTransition();
+      ctrl.controls.enabled = false;
+      ctrl.controls.autoRotate = false;
+      const spawn = pickSafeSpawnForPreset(ctrl.activePreset, ctrl.controls.target.y);
+      const isCoarseOnly =
+        typeof window !== 'undefined' &&
+        Boolean(
+          window.matchMedia?.('(pointer: coarse)').matches &&
+            !window.matchMedia?.('(hover: hover)').matches
+        );
+      ctrl.fps.enter(spawn, !isCoarseOnly);
+    } else if (ctrl.fps.isActive()) {
+      ctrl.camera.getWorldDirection(_fpsForward);
+      ctrl.fps.exit();
+      ctrl.camera.rotation.order = 'XYZ';
+      ctrl.controls.target.copy(ctrl.camera.position).addScaledVector(_fpsForward, 9.0);
+      ctrl.controls.target.y = Math.max(-11.4, ctrl.controls.target.y - 0.6);
+      ctrl.controls.enabled = true;
+      ctrl.controls.update();
+    }
+  }, [fpsMode]);
 
   useEffect(() => {
     sceneControllersRef.current?.applyLighting(lightingMode);

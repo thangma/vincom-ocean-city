@@ -37,6 +37,15 @@ export function buildBridgeAndPlaza(
   plazaShape.lineTo(-36, 10);
   plazaShape.closePath();
 
+  // Open stairwell cutout for the surface Metro entrance (x in [-17.4, -7.2], z in [32.3, 35.5])
+  const metroPlazaHole = new THREE.Path();
+  metroPlazaHole.moveTo(-17.4, 32.3);
+  metroPlazaHole.lineTo(-7.2, 32.3);
+  metroPlazaHole.lineTo(-7.2, 35.5);
+  metroPlazaHole.lineTo(-17.4, 35.5);
+  metroPlazaHole.closePath();
+  plazaShape.holes.push(metroPlazaHole);
+
   const plazaGeo = trackGeo(
     new THREE.ExtrudeGeometry(plazaShape, {
       depth: 0.14,

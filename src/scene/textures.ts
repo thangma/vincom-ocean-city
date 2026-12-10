@@ -616,3 +616,219 @@ export function createSignageBannerTexture(
   tex.needsUpdate = true;
   return tex;
 }
+
+/**
+ * Generates the signature dark-green Cat Linh Metro entrance canopy signboard:
+ * #145A3B background, #0B3C29 border trim, #F2C94C yellow geometric emblem,
+ * crisp white "METRO" + "CỬA XUỐNG · ENTRANCE".
+ */
+export function createMetroEntranceSignTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const w = 1280;
+  const h = 280;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  // Primary dark green field (#145A3B)
+  ctx.fillStyle = '#145A3B';
+  ctx.fillRect(0, 0, w, h);
+
+  // Outer light trim hairline
+  ctx.strokeStyle = '#d1fae5';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(8, 8, w - 16, h - 16);
+
+  // Inner dark emerald frame (#0B3C29)
+  ctx.strokeStyle = '#0B3C29';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(20, 20, w - 40, h - 40);
+
+  // Yellow geometric Metro emblem on left (#F2C94C)
+  const cx = 148;
+  const cy = h * 0.5;
+  ctx.fillStyle = '#F2C94C';
+  ctx.beginPath();
+  ctx.moveTo(cx - 58, cy + 48);
+  ctx.lineTo(cx - 58, cy - 34);
+  ctx.lineTo(cx - 26, cy - 58);
+  ctx.lineTo(cx, cy - 12);
+  ctx.lineTo(cx + 26, cy - 58);
+  ctx.lineTo(cx + 58, cy - 34);
+  ctx.lineTo(cx + 58, cy + 48);
+  ctx.lineTo(cx + 30, cy + 48);
+  ctx.lineTo(cx + 30, cy - 12);
+  ctx.lineTo(cx, cy + 32);
+  ctx.lineTo(cx - 30, cy - 12);
+  ctx.lineTo(cx - 30, cy + 48);
+  ctx.closePath();
+  ctx.fill();
+
+  // Geometric wing bar under emblem
+  ctx.fillRect(cx - 64, cy + 56, 128, 12);
+
+  // Large crisp white "METRO"
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 96px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('METRO', 265, 108);
+
+  // Accent yellow line + Vietnamese/English subtitle
+  ctx.fillStyle = '#F2C94C';
+  ctx.fillRect(268, 166, 92, 6);
+
+  ctx.fillStyle = '#ecfdf5';
+  ctx.font = '700 40px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('CỬA XUỐNG · ENTRANCE', 268, 212);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Generates deep-blue bilingual station wayfinding signage ("SẢNH VÉ · TICKET HALL", etc.).
+ */
+export function createMetroStationSignTexture(
+  maxAnisotropy: number,
+  primaryText: string,
+  secondaryText?: string
+): THREE.CanvasTexture {
+  const w = 1024;
+  const h = 224;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#0c356a';
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = '#93c5fd';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(8, 8, w - 16, h - 16);
+
+  // Emerald green line-1 accent bar on left
+  ctx.fillStyle = '#22c55e';
+  ctx.fillRect(24, 28, 18, h - 56);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (secondaryText) {
+    ctx.font = '800 54px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(primaryText, w * 0.5 + 10, 88);
+    ctx.fillStyle = '#fde047';
+    ctx.font = '700 32px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(secondaryText, w * 0.5 + 10, 158);
+  } else {
+    ctx.font = '800 58px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(primaryText, w * 0.5 + 10, h * 0.5);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Generates horizontally layered warm beige/grey stone cladding for the Metro headhouse kiosk.
+ */
+export function createHeadhouseStoneTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#cfc7ba';
+  ctx.fillRect(0, 0, size, size);
+
+  const courses = 8;
+  const courseH = size / courses;
+  const tones = ['#d7d0c3', '#c8bfb0', '#dfd9ce', '#bfb6a7'];
+
+  for (let r = 0; r < courses; r++) {
+    ctx.fillStyle = tones[r % tones.length];
+    ctx.fillRect(0, r * courseH + 2, size, courseH - 6);
+
+    // Subtle horizontal stone panel groove
+    ctx.fillStyle = '#78716c';
+    ctx.fillRect(0, (r + 1) * courseH - 4, size, 4);
+
+    // Staggered vertical stone joints
+    ctx.fillStyle = 'rgba(87, 83, 78, 0.35)';
+    const offset = (r % 2) * 128;
+    for (let x = offset; x < size; x += 256) {
+      ctx.fillRect(x, r * courseH + 2, 3, courseH - 6);
+    }
+  }
+
+  return configureColorTexture(canvas, maxAnisotropy, 1.5, 1);
+}
+
+/**
+ * Generates Cat Linh green-and-silver Metro train car side livery texture.
+ */
+export function createMetroTrainTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const w = 1024;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  // Brushed light silver-white body
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fillRect(0, 0, w, h);
+
+  // Dark slate roof trim
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(0, 0, w, 24);
+
+  // Signature Cat Linh emerald-green horizontal stripe
+  ctx.fillStyle = '#15803d';
+  ctx.fillRect(0, 152, w, 34);
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(0, 186, w, 6);
+
+  // Lower dark skirt
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(0, 212, w, 44);
+
+  // Dark window band with 4 pairs of sliding doors & passenger windows
+  for (let i = 0; i < 4; i++) {
+    const bx = 40 + i * 246;
+    // Passenger windows
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.roundRect(bx, 58, 96, 76, 8);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(254, 243, 199, 0.25)';
+    ctx.fillRect(bx + 8, 66, 80, 60);
+
+    // Double sliding doors
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(bx + 116, 48, 86, 158);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(bx + 116, 48, 86, 158);
+    ctx.beginPath();
+    ctx.moveTo(bx + 159, 48);
+    ctx.lineTo(bx + 159, 206);
+    ctx.stroke();
+
+    // Door glass
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(bx + 124, 62, 26, 72);
+    ctx.fillRect(bx + 168, 62, 26, 72);
+  }
+
+  return configureColorTexture(canvas, maxAnisotropy, 1, 1);
+}
+

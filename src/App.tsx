@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Camera,
   Car,
   ChevronDown,
   ChevronUp,
+  Footprints,
   Images,
   Moon,
   RotateCw,
@@ -12,6 +13,7 @@ import {
   Sunset,
   X,
 } from 'lucide-react';
+import { FpsOverlay, FpsTouchBridge } from './components/FpsOverlay';
 import { REFERENCE_VIEWS, ReferenceViewItem } from './data/referenceViews';
 import { CAMERA_PRESETS, CameraPresetId, LightingMode } from './scene/presets';
 import { FacadeTheme } from './scene/textures';
@@ -19,24 +21,34 @@ import { SelectedLandmark, VincomScene } from './scene/VincomScene';
 
 export default function App() {
   const [activePreset, setActivePreset] = useState<CameraPresetId>('overview');
+  const [presetNonce, setPresetNonce] = useState<number>(0);
   const [lightingMode, setLightingMode] = useState<LightingMode>('day');
   const [facadeTheme, setFacadeTheme] = useState<FacadeTheme>('upbeat');
   const [trafficEnabled, setTrafficEnabled] = useState<boolean>(true);
   const [autoRotate, setAutoRotate] = useState<boolean>(false);
+  const [fpsMode, setFpsMode] = useState<boolean>(false);
+  const [pointerLocked, setPointerLocked] = useState<boolean>(false);
   const [hudCollapsed, setHudCollapsed] = useState<boolean>(false);
   const [showGallery, setShowGallery] = useState<boolean>(false);
   const [selectedLandmark, setSelectedLandmark] = useState<SelectedLandmark | null>(null);
+  const fpsTouchBridgeRef = useRef<FpsTouchBridge | null>(null);
 
-  // Keyboard shortcut 'H' to toggle HUD Zen Mode
+  const handleExitFps = useCallback(() => {
+    setFpsMode(false);
+    setPointerLocked(false);
+  }, []);
+
+  // Keyboard shortcut 'H' to toggle HUD Zen Mode (disabled during FPS walk)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (fpsMode) return;
       if (e.key === 'h' || e.key === 'H') {
         setHudCollapsed((prev) => !prev);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [fpsMode]);
 
   const handleSelectLandmark = (
     info: SelectedLandmark | null,
@@ -45,11 +57,13 @@ export default function App() {
     setSelectedLandmark(info);
     if (presetId) {
       setActivePreset(presetId);
+      setPresetNonce((n) => n + 1);
     }
   };
 
   const handlePickReferenceView = (item: ReferenceViewItem) => {
     setActivePreset(item.presetId);
+    setPresetNonce((n) => n + 1);
     if (item.lightingMode) setLightingMode(item.lightingMode);
     if (item.facadeTheme) setFacadeTheme(item.facadeTheme);
     setShowGallery(false);
@@ -60,11 +74,23 @@ export default function App() {
       {/* Unobstructed 100% 3D Scene Viewport */}
       <VincomScene
         activePreset={activePreset}
+        presetNonce={presetNonce}
         lightingMode={lightingMode}
         facadeTheme={facadeTheme}
         trafficEnabled={trafficEnabled}
         autoRotate={autoRotate}
+        fpsMode={fpsMode}
+        touchBridgeRef={fpsTouchBridgeRef}
+        onPointerLockChange={setPointerLocked}
+        onExitFps={handleExitFps}
         onSelectLandmark={handleSelectLandmark}
+      />
+
+      <FpsOverlay
+        fpsMode={fpsMode}
+        pointerLocked={pointerLocked}
+        touchBridgeRef={fpsTouchBridgeRef}
+        onExitFps={handleExitFps}
       />
 
       {/* Minimal Top-Left Architectural Title & Metadata (Zero-Pill Unboxed Text) */}
@@ -82,7 +108,7 @@ export default function App() {
       </header>
 
       {/* Selected Landmark Inspection Strip (appears cleanly above bottom dock when clicked) */}
-      {selectedLandmark && !hudCollapsed && (
+      {selectedLandmark && !hudCollapsed && !fpsMode && (
         <div className="pointer-events-auto absolute bottom-32 left-1/2 -translate-x-1/2 z-10 w-[min(560px,90vw)] rounded-xl bg-slate-950/92 border border-amber-400/35 px-4 py-2.5 shadow-xl flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-amber-300 truncate">
@@ -103,7 +129,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Unified Collapsible Bottom Control Dock (Zero Viewport Occlusion, No backdrop-blur) */}
+      {/* Unified Collapsible Bottom Control Dock (Hidden in FPS Walk Mode) */}
+      {!fpsMode && (
       <div
         className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-10 w-[min(940px,94vw)] transition-transform duration-300 ease-out ${
           hudCollapsed ? 'translate-y-[calc(100%+20px)]' : 'translate-y-0'
@@ -147,7 +174,10 @@ export default function App() {
                   <button
                     key={preset.id}
                     type="button"
-                    onClick={() => setActivePreset(preset.id)}
+                    onClick={() => {
+                      setActivePreset(preset.id);
+                      setPresetNonce((n) => n + 1);
+                    }}
                     className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                       isActive
                         ? 'bg-amber-500 text-slate-950'
@@ -253,6 +283,19 @@ export default function App() {
 
               <button
                 type="button"
+                onClick={() => {
+                  setSelectedLandmark(null);
+                  setShowGallery(false);
+                  setFpsMode(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border bg-emerald-600 border-emerald-400/50 text-white hover:bg-emerald-500 transition-colors shadow-sm"
+              >
+                <Footprints className="w-3.5 h-3.5" />
+                <span>Đi dạo FPS</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setShowGallery((prev) => !prev)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors ${
                   showGallery
@@ -267,6 +310,7 @@ export default function App() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Dismissible Reference Gallery Overlay */}
       {showGallery && (

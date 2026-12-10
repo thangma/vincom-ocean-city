@@ -41,10 +41,27 @@ export function buildOceanCityDistrict(
   };
 
   // =========================================================================
-  // 1. EXTENSIVE GROUND PLANE
+  // 1. EXTENSIVE GROUND PLANE (with open Metro stairwell cutout)
   // =========================================================================
-  const groundGeo = trackGeo(new THREE.PlaneGeometry(900, 900));
-  groundGeo.rotateX(-Math.PI / 2);
+  const groundShape = new THREE.Shape();
+  groundShape.moveTo(-450, -450);
+  groundShape.lineTo(450, -450);
+  groundShape.lineTo(450, 450);
+  groundShape.lineTo(-450, 450);
+  groundShape.closePath();
+
+  const metroGroundHole = new THREE.Path();
+  metroGroundHole.moveTo(-17.4, 32.3);
+  metroGroundHole.lineTo(-17.4, 35.5);
+  metroGroundHole.lineTo(-7.2, 35.5);
+  metroGroundHole.lineTo(-7.2, 32.3);
+  metroGroundHole.closePath();
+  groundShape.holes.push(metroGroundHole);
+
+  const groundGeo = trackGeo(
+    new THREE.ExtrudeGeometry(groundShape, { depth: 0.04, bevelEnabled: false })
+  );
+  groundGeo.rotateX(Math.PI / 2);
   const ground = new THREE.Mesh(groundGeo, mats.groundEarth);
   ground.position.y = -0.02;
   ground.receiveShadow = true;
